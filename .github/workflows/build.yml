@@ -47,7 +47,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           path: out/OpenQSSR.elf
-          archive: false
+          name: OpenQSSR.elf
           if-no-files-found: error
 
   release:
