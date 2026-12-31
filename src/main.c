@@ -1,0 +1,98 @@
+/* OpenQSSR: unified multi-title QSSR / PSSR homebrew payload for PS5. */
+#include <errno.h>
+#include <stddef.h>
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <unistd.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <sys/stat.h>
+#include <sys/sysctl.h>
+#include <sys/syscall.h>
+#include <sys/types.h>
+#include <sys/user.h>
+#include <ps5/kernel.h>
+#include <ps5/klog.h>
+#include <ps5/mdbg.h>
+#include "common/paths.h"
+#include "common/title_registry.h"
+#include "common/phys_mem.h"
+#include "common/proc_list.h"
+#include "common/config.h"
+#include "common/webui.h"
+#include "titles/registry.h"
+
+#define OLD_LOGS 2
+#define VERSION "0.1.0"
+#define LOCK_PORT 47995
+
+static const char g_build[] = "OpenQSSR " VERSION;
+
+int64_t now_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+#include "common/startup.h"
+#include "common/identify.h"
+
+static int claim(int port) {
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0) return -1;
+    struct sockaddr_in sa = {0};
+    sa.sin_family = AF_INET;
+    sa.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    sa.sin_port = htons(port);
+    if (!bind(fd, (struct sockaddr *)&sa, sizeof sa)) return fd;
+    int occupied = errno == EADDRINUSE;
+    close(fd);
+    return occupied ? -2 : -1;
+}
+
+static void run_title(const struct upscaler_title *title, pid_t pid) {
+    /* If disabled in per-game config, leave the game 100% untouched:
+     * no memory reads, no SIGSTOP, no code injection. */
+    struct upscaler_game_cfg cfg;
+    if (!upscaler_cfg_load(title->slug, &cfg) || !cfg.enabled) {
+        lg("%s (%s) pid %d: disabled or missing valid settings, skipping game",
+           title->name, g_game_title_id, pid);
+        return;
+    }
+    if (!strcmp(title->slug, "stray"))
+        lg("Stray: enabled, starting build identification pid=%d", pid);
+    uint64_t base = 0;
+    const struct game_core *core = identify_title_build(title, pid, &base);
+    if (!core || !core->run) return;
+    core->run(pid, base, g_cr3);
+}
+
+int main(void) {
+    if (claim(LOCK_PORT) < 0) return 1;
+    syscall(SYS_thr_set_name, -1, "OpenQSSR.elf");
+    mkdir(OPENQSSR_DATA_DIR, 0777);
+    log_open();
+    if (webui_start()) notify("Web UI failed to start.");
+    else notify("v" VERSION " loaded (%zu titles). Web UI on :%d", (size_t)NTITLES, WEBUI_PORT);
+    const struct upscaler_title *title = NULL;
+    pid_t pid = find_supported_game(&title);
+    int first = pid > 0;
+    for (;;) {
+        if (pid <= 0 || !title) {
+            usleep(20000);
+            pid = find_supported_game(&title);
+            continue;
+        }
+        game_dated(pid, first);
+        first = 0;
+        run_title(title, pid);
+        while (find_supported_game(NULL) == pid) usleep(100000);
+        pid = -1;
+        title = NULL;
+    }
+}

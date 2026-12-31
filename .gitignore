@@ -1,0 +1,15 @@
+*.elf
+*.prx
+*.sprx
+*.self
+*.pkg
+*.bin
+*.log
+*.o
+*.a
+*.pyc
+__pycache__/
+.tools/
+src/obj/
+out/
+local/
