@@ -188,6 +188,7 @@ static void stray_run_core(pid_t pid, uint64_t base, uint64_t cr3) {
 
     struct qs_offsets offs = {0};
     const char *mod_path = QS_MODULE_PATH;
+    char resolved_mod[64] = "";
     int (*sysmod_load_fn)(uint32_t) = NULL;
     if (use_pssr) {
         uint32_t hsm = 0;
@@ -220,7 +221,13 @@ static void stray_run_core(pid_t pid, uint64_t base, uint64_t cr3) {
             notify("Stray: Missing or invalid %s.", QS_MODULE);
             return;
         }
-        lg("Stray QSSR: selected %s (result=%d, %s)", mod_path, (int)mr,
+        uint32_t ga = 0, gb = 0, pa = 0, pb = 0;
+        if (qs_prepare_prx_for_title(g_game_title_id, mod_path, resolved_mod, sizeof resolved_mod,
+                                     &ga, &gb, &pa, &pb)) {
+            lg("Stray QSSR: backport SDK mismatch (game %08x/%08x, PRX %08x/%08x) -> using %s",
+               ga, gb, pa, pb, resolved_mod);
+        }
+        lg("Stray QSSR: selected %s (result=%d, %s)", resolved_mod, (int)mr,
            mr == QS_FILE_OK ? "reference" : "untested, public interface matched");
     }
     lg("Stray %s: config enabled=%d backend=%s sharpness=%d screen_pct=%d force_vel=%d",
@@ -241,7 +248,7 @@ static void stray_run_core(pid_t pid, uint64_t base, uint64_t cr3) {
     state.start_disabled = cfg.enabled ? 0u : 1u;
     state.force_velocity = cfg.force_velocity ? 1u : 0u;
     state.screen_pct_bits = cfg.screen_pct ? f32_bits((float)cfg.screen_pct) : 0u;
-    if (!use_pssr) memcpy(state.module, mod_path, strlen(mod_path) + 1);
+    if (!use_pssr) memcpy(state.module, resolved_mod, strlen(resolved_mod) + 1);
     memcpy(state.label, use_pssr ? "StrayPSSR" : "StrayQSSR", 10);
 
     static const uint8_t zero_state[sizeof state] = {0};

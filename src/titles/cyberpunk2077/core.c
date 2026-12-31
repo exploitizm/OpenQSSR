@@ -128,7 +128,14 @@ static void cp_run_core(pid_t pid, uint64_t base, uint64_t cr3) {
         notify("Cyberpunk 2077: Missing or invalid %s.", QS_MODULE);
         return;
     }
-    lg("CP2077 QSSR: selected %s (result=%d)", mod_path, (int)mr);
+    char resolved_mod[64];
+    uint32_t ga = 0, gb = 0, pa = 0, pb = 0;
+    if (qs_prepare_prx_for_title(g_game_title_id, mod_path, resolved_mod, sizeof resolved_mod,
+                                 &ga, &gb, &pa, &pb)) {
+        lg("CP2077 QSSR: backport SDK mismatch (game %08x/%08x, PRX %08x/%08x) -> using %s",
+           ga, gb, pa, pb, resolved_mod);
+    }
+    lg("CP2077 QSSR: selected %s (result=%d)", resolved_mod, (int)mr);
 
     time_t last_mtime = upscaler_cfg_mtime("cyberpunk2077");
     uint32_t last_gen = upscaler_cfg_generation();
@@ -139,7 +146,7 @@ static void cp_run_core(pid_t pid, uint64_t base, uint64_t cr3) {
     struct cp_qs_state state;
     memset(&state, 0, sizeof state);
     state.report.sharpness = cfg.sharpness ? f32_bits(cfg.sharpness / 100.0f) : 0u;
-    memcpy(state.module, mod_path, strlen(mod_path) + 1);
+    memcpy(state.module, resolved_mod, strlen(resolved_mod) + 1);
 
     static const uint8_t zero_state[sizeof state] = {0};
 

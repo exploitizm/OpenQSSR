@@ -96,6 +96,10 @@ int main(void) {
     syscall(SYS_thr_set_name, -1, "OpenQSSR.elf");
     mkdir(OPENQSSR_DATA_DIR, 0777);
     log_open();
+    for (size_t i = 0; i < NTITLES; i++) {
+        if (upscaler_cfg_ensure(TITLES[i]->slug))
+            lg("Created default config %s/%s.txt", OPENQSSR_DATA_DIR, TITLES[i]->slug);
+    }
     int is_pro = detect_ps5_pro();
     upscaler_set_ps5_pro(is_pro);
     lg("OpenQSSR %s started (%s)", VERSION, is_pro ? "PS5 Pro" : "Base PS5");

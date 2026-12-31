@@ -17,6 +17,8 @@ Target games must already include one of: **PSSR** (for adding base-PS5 QSSR), *
 | **EA SPORTS FC 27** | `PPSA34015` | PSSR (`01.000.004`) | QSSR | Scaffold |
 | **Cyberpunk 2077: Ultimate Edition** | `PPSA03974`, `PPSA03975`, `PPSA04027`, `PPSA04029` | FSR 2.1 | QSSR, PSSR | Scaffold |
 
+See [docs/Game-Compatibility.md](docs/Game-Compatibility.md) for the full compatibility list and candidate PS5 titles.
+
 ## Setup
 
 1. Place `libScePsmlMfsr2b.prx` (not included — retail SELF or fake-signed fSELF) in `/data/OpenQSSR/` or `/data/QSSR/`.
@@ -39,6 +41,8 @@ OpenQSSR was tested with version **1.1** of `libScePsmlMfsr2b.prx`:
 - **SHA-256**: `3e038374368d196c9bc42cc0167e80a63f29d4413d7110e4233b3bfb3ae25a18`
 
 Other builds (including fake-signed fSELF modules) are accepted if all eight required PSML exports pass validation, with a one-time warning per game launch.
+
+**Backported games**: OpenQSSR automatically checks the running game's `sce_module/libc.prx` SDK version against `libScePsmlMfsr2b.prx`. If the game is backported to an older SDK than the PRX (which would otherwise fail with `0x80020063` / `ESDKVERSION`), OpenQSSR generates a per-title SDK-matched copy in `/data/OpenQSSR/psml_<title_id>.prx` while leaving your original PRX untouched.
 
 ## Architecture
 

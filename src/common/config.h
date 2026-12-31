@@ -38,6 +38,7 @@ void upscaler_set_ps5_pro(int is_pro);
 
 void   upscaler_cfg_path(const char *slug, char *out, size_t out_sz);
 void   upscaler_cfg_defaults(struct upscaler_game_cfg *c);
+int    upscaler_cfg_ensure(const char *slug);
 int    upscaler_cfg_load(const char *slug, struct upscaler_game_cfg *out);
 int    upscaler_cfg_save(const char *slug, const struct upscaler_game_cfg *cfg);
 time_t upscaler_cfg_mtime(const char *slug);

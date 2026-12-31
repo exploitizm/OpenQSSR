@@ -13,7 +13,7 @@ struct qs_route { uint32_t site; uint8_t size,before[19],after[19]; };
 _Static_assert(sizeof qs_code <= QS_LIMIT-QS_CODE,"QSSR code exceeds reservation");
 _Static_assert(sizeof qs_packets <= QS_PM4_END-QS_PM4,"QSSR frame code exceeds reservation");
 static int qs_installed, qs_waiting;
-static const char *qs_module_path;
+static char qs_module_path[48];
 static struct qs_offsets qs_selected_offsets;
 static int qs_last_phase;
 static int64_t qs_next_check;
@@ -65,7 +65,7 @@ static void qs_begin_launch(const char *title) {
     qs_change_until=0;
     qs_next_check=0;
     qs_available=0;
-    qs_module_path=NULL;
+    qs_module_path[0]='\0';
     qs_selected_offsets=(struct qs_offsets){0};
     if (!game_title_known(title)) return;
     const char *selected=QS_MODULE_PATH;
@@ -83,12 +83,18 @@ static void qs_begin_launch(const char *title) {
     }
     switch (result) {
     case QS_FILE_OK:
-    case QS_FILE_UNTESTED:
-        qs_module_path=selected;
+    case QS_FILE_UNTESTED: {
+        uint32_t ga = 0, gb = 0, pa = 0, pb = 0;
+        if (qs_prepare_prx_for_title(title, selected, qs_module_path, sizeof qs_module_path,
+                                     &ga, &gb, &pa, &pb)) {
+            lg("QSSR: backport SDK mismatch (game %08x/%08x, PRX %08x/%08x) -> using %s",
+               ga, gb, pa, pb, qs_module_path);
+        }
         qs_available=1;
         if (result==QS_FILE_UNTESTED)
             notify("Untested QSSR module. Visual glitches or crashes are possible.");
         break;
+    }
     case QS_FILE_MISSING:
         notify("Missing " QS_MODULE ". Place it in " QS_DATA_DIR "/ or " QS_ALT_DIR "/.");
         break;

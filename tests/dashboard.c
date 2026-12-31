@@ -61,6 +61,11 @@ int main(void) {
     assert(mkdtemp(dir) && !chdir(dir));
     struct upscaler_game_cfg cfg;
     assert(!upscaler_cfg_load("stray", &cfg) && !cfg.enabled);
+    assert(upscaler_cfg_ensure("stray") == 1);
+    assert(upscaler_cfg_load("stray", &cfg) && !cfg.enabled && !strcmp(cfg.backend, "Auto"));
+    /* Ensure must never overwrite an existing file. */
+    assert(upscaler_cfg_ensure("stray") == 0);
+    assert(!unlink("stray.txt"));
     settings("", 0, 0);
     settings("Backend=Auto\n", 0, 0);
     settings("QSSR=Off\n", 1, 0);

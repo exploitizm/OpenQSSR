@@ -52,7 +52,7 @@ void upscaler_cfg_defaults(struct upscaler_game_cfg *c) {
     c->force_velocity = 1;
 }
 
-int upscaler_cfg_save(const char *slug, const struct upscaler_game_cfg *cfg) {
+static int upscaler_cfg_write(const char *slug, const struct upscaler_game_cfg *cfg, int bump_gen) {
     char path[128];
     upscaler_cfg_path(slug, path, sizeof path);
     char tmp[sizeof path + 4];
@@ -76,8 +76,21 @@ int upscaler_cfg_save(const char *slug, const struct upscaler_game_cfg *cfg) {
         unlink(tmp);
         return 0;
     }
-    __atomic_add_fetch(&generation, 1u, __ATOMIC_RELEASE);
+    if (bump_gen) __atomic_add_fetch(&generation, 1u, __ATOMIC_RELEASE);
     return 1;
+}
+
+int upscaler_cfg_save(const char *slug, const struct upscaler_game_cfg *cfg) {
+    return upscaler_cfg_write(slug, cfg, 1);
+}
+
+int upscaler_cfg_ensure(const char *slug) {
+    char path[128];
+    upscaler_cfg_path(slug, path, sizeof path);
+    if (access(path, F_OK) == 0) return 0;
+    struct upscaler_game_cfg def;
+    upscaler_cfg_defaults(&def);
+    return upscaler_cfg_write(slug, &def, 0);
 }
 
 int upscaler_cfg_number(const char *s, int *value) {
