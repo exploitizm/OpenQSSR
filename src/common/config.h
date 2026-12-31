@@ -33,6 +33,8 @@ void upscaler_live_publish(void);
 struct upscaler_live_status upscaler_live_snapshot(void);
 uint32_t upscaler_cfg_generation(void);
 int upscaler_cfg_number(const char *s, int *value);
+int upscaler_is_ps5_pro(void);
+void upscaler_set_ps5_pro(int is_pro);
 
 void   upscaler_cfg_path(const char *slug, char *out, size_t out_sz);
 void   upscaler_cfg_defaults(struct upscaler_game_cfg *c);

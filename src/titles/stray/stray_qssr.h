@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "common/paths.h"
+#include "backends/pssr_exports.h"
 
 /* PSML 2b API structures (identical to libScePsmlMfsr2b.prx ABI). */
 struct stray_qs_requirement { uint64_t bytes, alignment, count; };
@@ -66,6 +67,8 @@ struct stray_qs_api {
     int (*context_create)(void **, const struct stray_qs_params *);
     int (*context_release)(void *);
     int (*dispatch)(void *context, void *commands, const void *parameters);
+    int (*command_size)(void *context, uint32_t *dwords_out);
+    int (*dispatch_cmd)(void *context, struct pssr_cmd_buf *buf, const void *parameters);
 };
 
 enum stray_qs_phase {
@@ -121,6 +124,8 @@ struct stray_qs_report {
 struct stray_qs_state {
     struct stray_qs_report report;
     struct stray_qs_api api;
+    int (*sysmod_load)(uint32_t id);
+    uint32_t use_pssr;
     uint32_t start_disabled;
     uint32_t force_velocity;
     uint32_t screen_pct_bits; /* 0 = leave game default, else float bits (e.g. 50.0f..100.0f) */

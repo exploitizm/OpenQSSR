@@ -3,7 +3,7 @@
 A multi-title PS5 homebrew payload for **QSSR (Quick Spectral Super Resolution)** upscaling, managed through a built-in Web UI.
 
 > [!NOTE]
-> OpenQSSR requires a jailbroken PS5 and dumped game copies. Unmodified PSN and retail copies are unsupported. The PSSR backend is currently incomplete.
+> OpenQSSR requires a jailbroken PS5 and dumped game copies. Unmodified PSN and retail copies are unsupported. PS5 Pro PSSR injection is experimental and unverified on Pro hardware.
 
 Target games must already include one of: **PSSR** (for adding base-PS5 QSSR), **FSR 2 / 3 / 4**, **RS / TSR**, or **TAA / TAAU**.
 
@@ -12,8 +12,8 @@ Target games must already include one of: **PSSR** (for adding base-PS5 QSSR), *
 | Title | Title IDs | Native Source | Target Backends | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | **Grand Theft Auto VI** | `PPSA01547`, `PPSA38500` | PSSR | QSSR (`01.003.001`, `01.002.001`) | Ready |
-| **Stray** | `PPSA02101`, `PPSA02100` | UE4 TAAU (`01.002.000`) | QSSR | Experimental, off by default |
-| **Stellar Blade** | `PPSA13196`–`PPSA13198` | UE4 TAAU (`01.014.001`) | QSSR | Experimental, off by default |
+| **Stray** | `PPSA02101`, `PPSA02100` | UE4 TAAU (`01.002.000`) | QSSR, PSSR (PS5 Pro) | Experimental, off by default |
+| **Stellar Blade** | `PPSA13196`–`PPSA13198` | UE4 TAAU (`01.014.001`) | QSSR, PSSR (PS5 Pro) | Experimental, off by default |
 | **EA SPORTS FC 27** | `PPSA34015` | PSSR (`01.000.004`) | QSSR | Scaffold |
 | **Cyberpunk 2077: Ultimate Edition** | `PPSA03974`, `PPSA03975`, `PPSA04027`, `PPSA04029` | FSR 2.1 | QSSR, PSSR | Scaffold |
 

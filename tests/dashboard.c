@@ -67,7 +67,7 @@ int main(void) {
     settings(" Enabled = false # disabled\r\n", 1, 0);
     settings("QSSR=On\nEnabled=Off\n", 0, 0);
     settings("QSSR=On\nSharpness=99999999999999999", 0, 0);
-    settings("QSSR=On\nBackend=PSSR", 1, 0);
+    settings("QSSR=On\nBackend=PSSR", 1, 1);
     settings("QSSR=On\nScreenPercentage=49", 0, 0);
     settings(" Enabled = TRUE\r\nScreenPercentage=67", 1, 1);
     request("POST /api/set?game=fc27 HTTP/1.1\r\n", "409 Conflict");
@@ -84,11 +84,14 @@ int main(void) {
     assert(upscaler_cfg_load("stray", &cfg) && !cfg.enabled && cfg.screen_pct == 67);
     request("POST /api/set?game=gta6&enabled=1&sharpness=25&screen_pct=67 HTTP/1.1\r\n", "200 OK");
     assert(upscaler_cfg_load("gta6", &cfg) && cfg.enabled && cfg.sharpness == 25 && cfg.screen_pct == 67);
+    request("POST /api/set?game=gta6&backend=PSSR HTTP/1.1\r\n", "400 Bad Request");
+    request("POST /api/set?game=stray&backend=PSSR&enabled=1 HTTP/1.1\r\n", "200 OK");
+    assert(upscaler_cfg_load("stray", &cfg) && cfg.enabled && !strcmp(cfg.backend, "PSSR"));
     strcpy(g_live.phase, "ARMED");
     upscaler_live_publish();
     request("GET /api/status HTTP/1.1\r\n", "\"phase\":\"ARMED\"");
     upscaler_live_clear();
-    assert(upscaler_cfg_generation() == 2 && !upscaler_live_snapshot().phase[0]);
+    assert(upscaler_cfg_generation() == 3 && !upscaler_live_snapshot().phase[0]);
     assert(!unlink("stray.txt") && !unlink("gta6.txt") && !chdir("/") && !rmdir(dir));
     puts("Dashboard and config checks passed");
 }

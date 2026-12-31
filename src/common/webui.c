@@ -59,8 +59,8 @@ static const char WEBUI_HTML[] =
 "<p id='settingsNote'></p><div id='formArea' hidden>"
 "<div class='row'><div><label>Upscaler</label><small>Turns upscaling on for this game. Enable before launching the game so it activates; if you turn it Off while playing, restart the game to return completely to normal.</small></div>"
 "<select id='fEnabled'><option value='1'>On</option><option value='0'>Off</option></select></div>"
-"<div class='row'><div><label>Backend</label><small>Chooses which upscaler engine to use. Leave on Auto (uses QSSR). PSSR is not available yet.</small></div>"
-"<select id='fBackend'><option value='Auto'>Auto</option><option value='QSSR'>QSSR (PSML 2b)</option><option value='PSSR' disabled>PSSR (unavailable)</option></select></div>"
+"<div class='row'><div><label>Backend</label><small>Chooses which upscaler engine to use. Auto uses PSSR on PS5 Pro (when supported by the game) and QSSR on base PS5.</small></div>"
+"<select id='fBackend'><option value='Auto'>Auto</option><option value='QSSR'>QSSR (Base PS5 / Pro)</option><option value='PSSR'>PSSR (PS5 Pro)</option></select></div>"
 "<div class='row'><div><label>Sharpness: <span id='vSharp'>0</span>%</label><small>Makes edges and fine details look crisper after upscaling. Set to 0% for no extra sharpening, or try 15–30% for a subtle boost (very high values can look grainy).</small></div>"
 "<input id='fSharp' type='range' min='0' max='100' value='0' oninput='vSharp.textContent=this.value'></div>"
 "<div class='row'><div style='flex:1'><label>Screen Percentage: <span id='vPct'>0</span>%</label>"
@@ -87,7 +87,8 @@ static const char WEBUI_HTML[] =
 "['fEnabled','fBackend','fSharp','fVel'].forEach(id=>document.getElementById(id).addEventListener('input',()=>dirty=true));"
 "function selectGame(slug){curSlug=slug;dirty=false;renderTabs();const t=titles.find(x=>x.slug===slug);if(!t)return;"
 "formArea.hidden=!t.ready;settingsNote.textContent=!t.ready?'Support is still in development.':'';"
-"fEnabled.value=t.cfg.enabled;fBackend.value=t.cfg.backend==='PSSR'?'Auto':t.cfg.backend;fSharp.value=t.cfg.sharpness;vSharp.textContent=t.cfg.sharpness;"
+"fEnabled.value=t.cfg.enabled;const hasPssr=(t.caps&2)!==0;fBackend.options[2].disabled=!hasPssr;"
+"fBackend.value=(!hasPssr&&t.cfg.backend==='PSSR')?'Auto':t.cfg.backend;fSharp.value=t.cfg.sharpness;vSharp.textContent=t.cfg.sharpness;"
 "fPct.value=t.cfg.screen_pct;vPct.textContent=t.cfg.screen_pct;fVel.value=t.cfg.force_velocity;saveMsg.textContent='';}"
 "function renderTabs(){gameTabs.innerHTML=titles.map(t=>`<button class='tab ${t.slug===curSlug?'active':''}' onclick=\"selectGame('${t.slug}')\">${t.name}${t.ready?'':' (WIP)'}</button>`).join('');}"
 "async function poll(){try{const r=await fetch('/api/status');const d=await r.json();titles=d.titles;"
@@ -166,9 +167,10 @@ static void handle_status(int fd) {
     const struct upscaler_live_status live = upscaler_live_snapshot();
     size_t off = 0;
     off += (size_t)snprintf(json + off, sizeof json - off,
-        "{\"live\":{\"slug\":\"%s\",\"name\":\"%s\",\"title_id\":\"%s\",\"version\":\"%s\","
+        "{\"is_pro\":%d,\"live\":{\"slug\":\"%s\",\"name\":\"%s\",\"title_id\":\"%s\",\"version\":\"%s\","
         "\"phase\":\"%s\",\"active\":%d,\"error\":%d,\"view_w\":%u,\"view_h\":%u,"
         "\"out_w\":%u,\"out_h\":%u,\"frames\":%u,\"skipped\":%u,\"command_bytes\":%u},\"titles\":[",
+        upscaler_is_ps5_pro(),
         live.slug, live.name, live.title_id, live.version,
         live.phase, live.active, live.error,
         live.view_w, live.view_h, live.out_w, live.out_h,
@@ -179,9 +181,9 @@ static void handle_status(int fd) {
         struct upscaler_game_cfg cfg;
         upscaler_cfg_load(t->slug, &cfg);
         off += (size_t)snprintf(json + off, sizeof json - off,
-            "%s{\"slug\":\"%s\",\"name\":\"%s\",\"ready\":%d,"
+            "%s{\"slug\":\"%s\",\"name\":\"%s\",\"ready\":%d,\"caps\":%u,"
             "\"cfg\":{\"enabled\":%d,\"backend\":\"%s\",\"sharpness\":%d,\"screen_pct\":%d,\"force_velocity\":%d}}",
-            i ? "," : "", t->slug, t->name, title_is_ready(t),
+            i ? "," : "", t->slug, t->name, title_is_ready(t), t->backend_caps,
             cfg.enabled, cfg.backend, cfg.sharpness, cfg.screen_pct, cfg.force_velocity);
     }
     if (off > sizeof json - 3) {
@@ -226,10 +228,11 @@ static void handle_set(int fd, const char *qs) {
         (cfg.screen_pct && cfg.screen_pct < 50)) goto invalid;
     int backend = query_param(qs, "backend", v, sizeof v);
     if (backend) {
-        if (backend < 0 || (strcmp(v, "Auto") && strcmp(v, "QSSR"))) goto invalid;
+        int is_pssr = !strcmp(v, "PSSR");
+        if (backend < 0 || (strcmp(v, "Auto") && strcmp(v, "QSSR") && !is_pssr)) goto invalid;
+        if (is_pssr && !(found->backend_caps & UPSCALER_CAP_PSSR)) goto invalid;
         strcpy(cfg.backend, v);
     }
-    if (cfg.enabled && !strcmp(cfg.backend, "PSSR")) goto invalid;
 
     int ok = upscaler_cfg_save(slug, &cfg);
     lg("WebUI saved %s: enabled=%d backend=%s sharp=%d pct=%d vel=%d (ok=%d)",

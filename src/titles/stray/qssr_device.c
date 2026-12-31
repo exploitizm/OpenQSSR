@@ -80,7 +80,8 @@ static void stray_rhi_nop(struct stray_rhi_cmd *cmd) { (void)cmd; }
 
 static void stray_rhi_exec(struct stray_rhi_cmd *cmd, void *rhi_cmd_list_base) {
     if (st.report.phase == STRAY_PHASE_DISPATCH_ERR) return;
-    if (!cmd || !rhi_cmd_list_base || !st.context || !st.api.dispatch) {
+    int has_disp = st.use_pssr ? (st.api.command_size && st.api.dispatch_cmd) : (st.api.dispatch != NULL);
+    if (!cmd || !rhi_cmd_list_base || !st.context || !has_disp) {
         st.report.error = -10;
         st.report.active = 0;
         st.report.phase = STRAY_PHASE_DISPATCH_ERR;
@@ -104,7 +105,9 @@ static void stray_rhi_exec(struct stray_rhi_cmd *cmd, void *rhi_cmd_list_base) {
     uintptr_t before_begin = dcb[0];
     uintptr_t before_cmd   = dcb[2];
     checkpoint(ST_DISPATCH_BEGIN);
-    int rc = st.api.dispatch(st.context, agc_dcb, &cmd->params);
+    int rc = st.use_pssr
+        ? pssr_dcb_dispatch(st.context, agc_dcb, &cmd->params, st.api.command_size, st.api.dispatch_cmd)
+        : st.api.dispatch(st.context, agc_dcb, &cmd->params);
     uintptr_t after_begin  = dcb[0];
     uintptr_t after_cmd    = dcb[2];
     uintptr_t span = (after_begin == before_begin)
@@ -158,7 +161,14 @@ static int qs_module_ready(void) {
     st.report.phase = STRAY_PHASE_LOADING;
     int res = 0;
     checkpoint(ST_LOAD_BEGIN);
-    int mod = st_load_module(st.module, 0, NULL, 0, NULL, &res);
+    int mod;
+    if (st.use_pssr) {
+        if (!st.sysmod_load) { st.report.error = -10; return 0; }
+        res = st.sysmod_load(PSSR_SYSMODULE_ID);
+        mod = res == 0 ? (int)PSSR_SYSMODULE_ID : res;
+    } else {
+        mod = st_load_module(st.module, 0, NULL, 0, NULL, &res);
+    }
     st.report.load_rc = mod;
     st.report.start_rc = res;
     checkpoint(ST_LOAD_END);

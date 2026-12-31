@@ -13,6 +13,15 @@ struct upscaler_live_status g_live;
 static struct upscaler_live_status published;
 static pthread_mutex_t live_lock = PTHREAD_MUTEX_INITIALIZER;
 static uint32_t generation;
+static int ps5_pro;
+
+int upscaler_is_ps5_pro(void) {
+    return __atomic_load_n(&ps5_pro, __ATOMIC_ACQUIRE);
+}
+
+void upscaler_set_ps5_pro(int is_pro) {
+    __atomic_store_n(&ps5_pro, is_pro ? 1 : 0, __ATOMIC_RELEASE);
+}
 
 uint32_t upscaler_cfg_generation(void) {
     return __atomic_load_n(&generation, __ATOMIC_ACQUIRE);
@@ -131,8 +140,6 @@ int upscaler_cfg_load(const char *slug, struct upscaler_game_cfg *out) {
     }
     if (ferror(f)) valid = 0;
     if (fclose(f) || !valid || !seen) return 0;
-    /* UE4 adapters implement QSSR only. Never silently substitute it for PSSR. */
-    if (!strcmp(cfg.backend, "PSSR")) cfg.enabled = 0;
     *out = cfg;
     return 1;
 }

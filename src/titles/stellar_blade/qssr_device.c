@@ -64,8 +64,9 @@ struct sb_rhi_cmd {
 static void sb_rhi_nop(struct sb_rhi_cmd *cmd) { (void)cmd; }
 
 static void sb_rhi_exec(struct sb_rhi_cmd *cmd, void *rhi_cmd_list_base) {
+    int has_disp = sb.use_pssr ? (sb.api.command_size && sb.api.dispatch_cmd) : (sb.api.dispatch != NULL);
     if (sb.report.phase == SB_PHASE_DISPATCH_ERR || !cmd || !rhi_cmd_list_base ||
-        !sb.context || !sb.api.dispatch) return;
+        !sb.context || !has_disp) return;
     uint8_t *agc_ctx = *(uint8_t **)((uint8_t *)rhi_cmd_list_base + 0x28);
     if (!agc_ctx) return;
     void *agc_dcb = agc_ctx + 0x230;
@@ -78,7 +79,9 @@ static void sb_rhi_exec(struct sb_rhi_cmd *cmd, void *rhi_cmd_list_base) {
     const uintptr_t *dcb = (const uintptr_t *)agc_dcb;
     uintptr_t before_begin = dcb[0];
     uintptr_t before_cmd   = dcb[2];
-    int rc = sb.api.dispatch(sb.context, agc_dcb, &cmd->params);
+    int rc = sb.use_pssr
+        ? pssr_dcb_dispatch(sb.context, agc_dcb, &cmd->params, sb.api.command_size, sb.api.dispatch_cmd)
+        : sb.api.dispatch(sb.context, agc_dcb, &cmd->params);
     uintptr_t after_begin  = dcb[0];
     uintptr_t after_cmd    = dcb[2];
     uintptr_t span = (after_begin == before_begin)
@@ -123,10 +126,19 @@ static void qs_drop(void) {
 
 static int qs_module_ready(void) {
     if (sb.api.initialize) return 1;
-    if (!sb.load_module || !sb.map_dm2) { sb.report.error = -10; return 0; }
+    if (!sb.map_dm2 || (sb.use_pssr ? !sb.sysmod_load : !sb.load_module)) {
+        sb.report.error = -10;
+        return 0;
+    }
     sb.report.phase = SB_PHASE_LOADING;
     int res = 0;
-    int mod = sb.load_module(sb.module, 0, NULL, 0, NULL, &res);
+    int mod;
+    if (sb.use_pssr) {
+        res = sb.sysmod_load(PSSR_SYSMODULE_ID);
+        mod = res == 0 ? (int)PSSR_SYSMODULE_ID : res;
+    } else {
+        mod = sb.load_module(sb.module, 0, NULL, 0, NULL, &res);
+    }
     if (mod <= 0 || res < 0) {
         sb.report.error = mod <= 0 ? mod : res;
         return 0;

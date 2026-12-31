@@ -106,6 +106,25 @@ static int sb_link_exports(pid_t pid, uint32_t module, const struct qs_offsets *
     return 1;
 }
 
+static int sb_link_pssr(pid_t pid, struct sb_qs_api *api) {
+    uint32_t module = 0;
+    if (kernel_dynlib_handle(pid, PSSR_MODULE_SPRX, &module) || !module) {
+        lg("Stellar Blade PSSR: %s handle not found", PSSR_MODULE_SPRX);
+        return 0;
+    }
+#define SB_PSSR_BIND(name, nid) do { \
+    intptr_t fn = kernel_dynlib_resolve(pid, module, nid); \
+    if (fn <= 0) { \
+        lg("Stellar Blade PSSR: failed resolving " #name " (%s)", nid); \
+        return 0; \
+    } \
+    api->name = (__typeof__(api->name))fn; \
+} while (0);
+    PSSR_PSML_EXPORTS(SB_PSSR_BIND)
+#undef SB_PSSR_BIND
+    return 1;
+}
+
 static void sb_log_textures(const struct sb_qs_report *r) {
     static const char *const tn[4] = {"out", "color", "depth", "vel"};
     for (int i = 0; i < 4; i++) {
@@ -138,25 +157,6 @@ static void sb_apply_live_cfg(pid_t pid, uint64_t base, uint64_t cr3,
 
 static void sb_run_core(pid_t pid, uint64_t base, uint64_t cr3) {
     (void)eboot_base;
-    struct qs_offsets offs = {0};
-    const char *mod_path = QS_MODULE_PATH;
-    enum qs_module_result mr = qs_verify_module(mod_path, SB_PSML_BYTES, sb_psml_sha256, &offs);
-    if (mr != QS_FILE_OK) {
-        struct qs_offsets alt_offs = {0};
-        enum qs_module_result alt = qs_verify_module(QS_ALT_MODULE_PATH, SB_PSML_BYTES, sb_psml_sha256, &alt_offs);
-        if (alt == QS_FILE_OK || (alt == QS_FILE_UNTESTED && mr != QS_FILE_UNTESTED) || mr == QS_FILE_MISSING) {
-            mod_path = QS_ALT_MODULE_PATH;
-            offs = alt_offs;
-            mr = alt;
-        }
-    }
-    if (mr != QS_FILE_OK && mr != QS_FILE_UNTESTED) {
-        lg("Stellar Blade QSSR: PSML module unavailable (result=%d)", (int)mr);
-        notify("Stellar Blade: Missing or invalid %s.", QS_MODULE);
-        return;
-    }
-    lg("Stellar Blade QSSR: selected %s (result=%d)", mod_path, (int)mr);
-
     struct upscaler_game_cfg cfg;
     uint32_t last_gen = upscaler_cfg_generation();
     time_t last_mtime = upscaler_cfg_mtime("stellar_blade");
@@ -164,8 +164,50 @@ static void sb_run_core(pid_t pid, uint64_t base, uint64_t cr3) {
         lg("stellar_blade settings unavailable or disabled during launch, skipping");
         return;
     }
-    lg("Stellar Blade QSSR: config enabled=%d backend=%s sharpness=%d screen_pct=%d force_vel=%d",
-       cfg.enabled, cfg.backend, cfg.sharpness, cfg.screen_pct, cfg.force_velocity);
+    int use_pssr = !strcmp(cfg.backend, "PSSR") ||
+                   (!strcmp(cfg.backend, "Auto") && upscaler_is_ps5_pro());
+    if (use_pssr && !upscaler_is_ps5_pro()) {
+        lg("Stellar Blade: PSSR requested on base PS5, skipping");
+        return;
+    }
+
+    struct qs_offsets offs = {0};
+    const char *mod_path = QS_MODULE_PATH;
+    int (*sysmod_load_fn)(uint32_t) = NULL;
+    if (use_pssr) {
+        uint32_t hsm = 0;
+        if (kernel_dynlib_handle(pid, PSSR_SYSMOD_SPRX, &hsm) || !hsm) {
+            lg("Stellar Blade PSSR: %s not loaded in game", PSSR_SYSMOD_SPRX);
+            notify("Stellar Blade: PSSR sysmodule loader unavailable.");
+            return;
+        }
+        intptr_t fn = kernel_dynlib_resolve(pid, hsm, PSSR_SYSMOD_LOAD_NID);
+        if (fn <= 0) {
+            lg("Stellar Blade PSSR: sceSysmoduleLoadModule resolve failed");
+            return;
+        }
+        sysmod_load_fn = (__typeof__(sysmod_load_fn))fn;
+        lg("Stellar Blade PSSR: selected PS5 Pro native PSSR (sysmodule %#x)", PSSR_SYSMODULE_ID);
+    } else {
+        enum qs_module_result mr = qs_verify_module(mod_path, SB_PSML_BYTES, sb_psml_sha256, &offs);
+        if (mr != QS_FILE_OK) {
+            struct qs_offsets alt_offs = {0};
+            enum qs_module_result alt = qs_verify_module(QS_ALT_MODULE_PATH, SB_PSML_BYTES, sb_psml_sha256, &alt_offs);
+            if (alt == QS_FILE_OK || (alt == QS_FILE_UNTESTED && mr != QS_FILE_UNTESTED) || mr == QS_FILE_MISSING) {
+                mod_path = QS_ALT_MODULE_PATH;
+                offs = alt_offs;
+                mr = alt;
+            }
+        }
+        if (mr != QS_FILE_OK && mr != QS_FILE_UNTESTED) {
+            lg("Stellar Blade QSSR: PSML module unavailable (result=%d)", (int)mr);
+            notify("Stellar Blade: Missing or invalid %s.", QS_MODULE);
+            return;
+        }
+        lg("Stellar Blade QSSR: selected %s (result=%d)", mod_path, (int)mr);
+    }
+    lg("Stellar Blade %s: config enabled=%d backend=%s sharpness=%d screen_pct=%d force_vel=%d",
+       use_pssr ? "PSSR" : "QSSR", cfg.enabled, cfg.backend, cfg.sharpness, cfg.screen_pct, cfg.force_velocity);
 
     g_cr3 = proc_cr3(pid);
     if (!g_cr3 || g_cr3 != cr3) return;
@@ -176,13 +218,15 @@ static void sb_run_core(pid_t pid, uint64_t base, uint64_t cr3) {
         notify("Stellar Blade: libkernel resolve failed. Check payload.log.");
         return;
     }
+    state.use_pssr = use_pssr ? 1u : 0u;
+    state.sysmod_load = sysmod_load_fn;
     state.report.requested = cfg.enabled ? 1u : 0u;
     state.report.sharpness = cfg.sharpness ? f32_bits(cfg.sharpness / 100.0f) : 0u;
     state.start_disabled = cfg.enabled ? 0u : 1u;
     state.force_velocity = cfg.force_velocity ? 1u : 0u;
     state.screen_pct_bits = cfg.screen_pct ? f32_bits((float)cfg.screen_pct) : 0u;
-    memcpy(state.module, mod_path, strlen(mod_path) + 1);
-    memcpy(state.label, "SB_QSSR", 8);
+    if (!use_pssr) memcpy(state.module, mod_path, strlen(mod_path) + 1);
+    memcpy(state.label, use_pssr ? "SB_PSSR" : "SB_QSSR", 8);
 
     static const uint8_t zero_state[sizeof state] = {0};
 
@@ -220,7 +264,8 @@ static void sb_run_core(pid_t pid, uint64_t base, uint64_t cr3) {
        (unsigned long long)(base + SB_TAA_EXEC),
        (unsigned long long)(base + SB_CODE_CAVE),
        sizeof sb_device_code);
-    notify("Stellar Blade: QSSR armed (UE4 TAAU -> PSML 2b).");
+    notify("Stellar Blade: %s armed (UE4 TAAU -> %s).",
+           use_pssr ? "PSSR" : "QSSR", use_pssr ? "PS5 Pro PSSR" : "PSML 2b");
 
     strncpy(g_live.slug, "stellar_blade", sizeof g_live.slug - 1);
     strncpy(g_live.name, "Stellar Blade", sizeof g_live.name - 1);
@@ -273,7 +318,9 @@ static void sb_run_core(pid_t pid, uint64_t base, uint64_t cr3) {
 
         if (r.phase == SB_PHASE_LINKING && !r.linked && r.module > 0) {
             struct sb_qs_api api = {0};
-            uint32_t linked = sb_link_exports(pid, (uint32_t)r.module, &offs, &api) ? 1u : 2u;
+            uint32_t linked = (use_pssr
+                ? sb_link_pssr(pid, &api)
+                : sb_link_exports(pid, (uint32_t)r.module, &offs, &api)) ? 1u : 2u;
             if (linked == 1u) {
                 if (!sb_put(pid, cr3, base + SB_STATE_CAVE + offsetof(struct sb_qs_state, api),
                             &api, sizeof api))
