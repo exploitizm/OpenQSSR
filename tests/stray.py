@@ -1,4 +1,4 @@
-"""Run Stray's guard and report functions with host mocks only."""
+"""Run Stray's guard and report functions, and both UE4 titles' PSML slot checks, with host mocks only."""
 from pathlib import Path
 import os
 import shlex
@@ -147,3 +147,8 @@ with tempfile.TemporaryDirectory() as tmp:
                     *shlex.split(os.getenv('CFLAGS', '')), '-I', root / 'src', '-I', src,
                     '-x', 'c', '-', '-o', 'stray'], cwd=tmp, text=True, input=code, check=True)
     subprocess.run(['./stray'], cwd=tmp, check=True)
+    for title in ('stray', 'stellar_blade'):
+        subprocess.run([os.getenv('CC', 'cc'), '-Wall', '-Wextra', '-Werror',
+                        *shlex.split(os.getenv('CFLAGS', '')), f'-DTEST_{title.upper()}',
+                        '-I', root / 'src', root / 'tests/ue4_dispatch.c', '-o', title], cwd=tmp, check=True)
+        subprocess.run([f'./{title}'], cwd=tmp, check=True)

@@ -31,8 +31,8 @@ _Static_assert(sizeof(struct stray_qs_params) == 48 && offsetof(struct stray_qs_
 struct stray_psml_dispatch {
     const uint32_t *m_outputColor;       /* +0x00 */
     const uint32_t *m_color;             /* +0x08 */
-    const uint32_t *m_depth;             /* +0x10 */
-    const uint32_t *m_motionVectors;     /* +0x18 */
+    const uint32_t *m_motionVectors;     /* +0x10 */
+    const uint32_t *m_depth;             /* +0x18 */
     const uint32_t *m_exposure;          /* +0x20 */
     const uint32_t *m_smallParticleMask; /* +0x28 */
     uint32_t m_preExposure;              /* +0x30 (float bits) */
@@ -56,6 +56,10 @@ struct stray_psml_dispatch {
     uint32_t m_sharpness;                /* +0x6c (float bits 0..1) */
 };
 _Static_assert(sizeof(struct stray_psml_dispatch) == 0x70, "PSML dispatch params size");
+_Static_assert(offsetof(struct stray_psml_dispatch, m_outputColor) == 0x00 &&
+               offsetof(struct stray_psml_dispatch, m_color) == 0x08 &&
+               offsetof(struct stray_psml_dispatch, m_motionVectors) == 0x10 &&
+               offsetof(struct stray_psml_dispatch, m_depth) == 0x18, "PSML texture order");
 _Static_assert(offsetof(struct stray_psml_dispatch, m_optionFlags) == 0x68, "PSML optionFlags offset");
 
 struct stray_qs_api {
