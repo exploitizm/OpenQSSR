@@ -14,7 +14,7 @@ Target games must already include one of: **PSSR** (for adding base-PS5 QSSR), *
 | **Grand Theft Auto VI** | `PPSA01547`, `PPSA38500` | PSSR | QSSR (`01.003.001`, `01.002.001`) | Ready |
 | **Stray** | `PPSA02101`, `PPSA02100` | UE4 TAAU (`01.002.000`) | QSSR, PSSR (PS5 Pro) | Experimental, off by default |
 | **Stellar Blade** | `PPSA13196`–`PPSA13198` | UE4 TAAU (`01.014.001`) | QSSR, PSSR (PS5 Pro) | Experimental, off by default |
-| **EA SPORTS FC 27** | `PPSA34015` | PSSR (`01.000.004`) | QSSR | Scaffold |
+| **EA SPORTS FC 27** | `PPSA34015` | PSSR (`01.000.004`) | QSSR | Experimental, untested on hardware, off by default |
 | **Cyberpunk 2077: Ultimate Edition** | `PPSA03974`, `PPSA03975`, `PPSA04027`, `PPSA04029` | FSR 2.1 | QSSR, PSSR | Scaffold |
 
 See [docs/Game-Compatibility.md](docs/Game-Compatibility.md) for the full compatibility list and candidate PS5 titles.
@@ -59,7 +59,7 @@ Requires Clang/LLD with `x86_64-sie-ps5` support, Python 3, and the [PS5 Payload
 python3 -B build.py --sdk-dir /path/to/ps5-payload-sdk --crt-dir /path/to/sdk --allow-sdk-rev
 ```
 
-You can optionally verify generated patch sites against local decrypted `eboot.bin` dumps (`--gta6-elf`, `--stray-elf`, `--stellar-blade-elf`, `--cyberpunk-elf`).
+You can optionally verify generated patch sites against local decrypted `eboot.bin` dumps (`--gta6-elf`, `--stray-elf`, `--stellar-blade-elf`, `--cyberpunk-elf`, `--fc27-elf`), and the FC 27 render module with `--fc27-render-module`.
 
 To run the host test suite (config persistence, launch gate, Web UI handlers, and UE4 texture validation):
 

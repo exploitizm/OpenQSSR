@@ -23,7 +23,7 @@ To be compatible with OpenQSSR, a game must already include a temporal upscaling
 | **Stray** | Unreal Engine 4.27 | **Experimental** | UE4 TAAU | No | No | `01.002.000` (`PPSA02101`, `PPSA02100`); QSSR + experimental Pro PSSR |
 | **Stellar Blade** | Unreal Engine 4.27 | **Experimental** | UE4 TAAU / PSSR (Pro patch) | No | Yes (newer patches) | `01.014.001` (`PPSA13196`–`PPSA13198`); QSSR + experimental Pro PSSR |
 | **Cyberpunk 2077: Ultimate Edition** | REDengine 4 | **Experimental** | FSR 2.1 (Base) / PSSR (Pro) | No | Yes | `02.310.100` (`PPSA03974`–`PPSA04029`); hooks native PSSR → QSSR |
-| **EA SPORTS FC 27** | Frostbite | **Scaffold** | TAA / FSR / PSSR (Pro) | No | Yes | `01.000.004` (`PPSA34015`); PSML lifecycle stubs mapped, dispatch TBD |
+| **EA SPORTS FC 27** | Frostbite | **Experimental** | FSR 3 (Base, inferred) / PSSR (Pro) | No | Yes | `01.000.004` (`PPSA34015`); hooks native PSSR → QSSR. Not yet run on a console |
 
 ---
 
@@ -50,7 +50,7 @@ Games that already implement PS5 Pro **PSSR** (`libScePsml_mfsr2`) are the most 
 | **Death Stranding 2: On the Beach** | Decima | No | Temporal / Checkerboard (Base) / PSSR (Pro) | No | Yes | — |
 | **Demon's Souls** | Bluepoint Engine | No | Temporal / DRS (Base) / PSSR (Pro) | No | Yes | — |
 | **Diablo IV** | Proprietary (Blizzard) | No | FSR 2 / TAA (Base) / PSSR (Pro) | No | Yes | — |
-| **Dragon Age: The Veilguard** | Frostbite | No | FSR 2 (Base) / PSSR (Pro) | No | Yes | Similar Frostbite PSML layout to FC 27 |
+| **Dragon Age: The Veilguard** | Frostbite | No | FSR 2 (Base) / PSSR (Pro) | No | Yes | PSML frame layout compatibility with FC 27 is unverified |
 | **Dragon's Dogma II** | RE Engine | No | Interlaced / Checkerboard (Base) / PSSR (Pro) | No | Yes | — |
 | **Dying Light 2: Stay Human** | C-Engine | No | FSR 2 (Base) / PSSR (Pro) | No | Yes | — |
 | **EA Sports College Football** | Frostbite | No | TAA / DRS (Base) / PSSR (Pro) | No | Yes | — |

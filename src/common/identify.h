@@ -30,15 +30,6 @@ static const struct game_core *identify_title_build(const struct upscaler_title 
     const struct game_core *core = NULL;
     enum game_build result = GAME_UNREADABLE;
     enum window_answer got = WINDOW_NOT_IN;
-    int any_ready = 0;
-    for (size_t i = 0; i < title->ncores; i++)
-        if (title->cores[i]->ready && title->cores[i]->ready()) any_ready = 1;
-    if (!any_ready) {
-        lg("%s (%s) pid %d detected: scaffold only (no ready builds yet, leaving game untouched)",
-           title->name, g_game_title_id, pid);
-        return NULL;
-    }
-
     const int ask = ask_first();
     const int64_t begin = ask ? now_ms() : 0;
     uint64_t base_ok = 0, cr3_ok = 0;

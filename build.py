@@ -13,6 +13,7 @@ GTA6_VERSIONS = ("01.003.001", "01.002.001")
 STRAY_VERSIONS = ("01.002.000",)
 SB_VERSIONS = ("01.014.001",)
 CP77_VERSIONS = ("02.310.100",)
+FC27_VERSIONS = ("01.000.004",)
 SDK_REV = "dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0"
 LD = os.environ.get("QSSR_LD", "ld.lld.exe" if os.name == "nt" else "ld.lld")
 CC = os.environ.get("QSSR_CLANG", "clang")
@@ -28,6 +29,9 @@ def main():
     p.add_argument("--stray-elf", type=Path, help="optionally verify a local Stray eboot.bin")
     p.add_argument("--stellar-blade-elf", type=Path, help="optionally verify a local Stellar Blade eboot.bin")
     p.add_argument("--cyberpunk-elf", type=Path, help="optionally verify a local Cyberpunk 2077 eboot.bin")
+    p.add_argument("--fc27-elf", type=Path, help="optionally verify a local EA SPORTS FC 27 eboot.bin")
+    p.add_argument("--fc27-render-module", type=Path,
+                   help="optionally verify a local EA SPORTS FC 27 Engine.Render.Core2.PlatformPs5.prx")
     p.add_argument("--tools", type=Path, default=ROOT / ".tools",
                    help="directory containing sdk and ps5-payload-sdk")
     p.add_argument("--sdk-dir", type=Path, help="ps5-payload-sdk directory (overrides --tools)")
@@ -71,6 +75,13 @@ def main():
     if args.cyberpunk_elf:
         cp_cmd.append(args.cyberpunk_elf.resolve())
     run(*cp_cmd)
+
+    fc_cmd = [sys.executable, "-B", SRC / "titles/fc27/build_device.py"]
+    if args.fc27_elf:
+        fc_cmd.append(args.fc27_elf.resolve())
+    if args.fc27_render_module:
+        fc_cmd += ["--render-module", args.fc27_render_module.resolve()]
+    run(*fc_cmd)
 
     # 2. Build PS5 payload CRT
     OBJ.mkdir(parents=True, exist_ok=True)
@@ -139,6 +150,13 @@ def main():
         run(CC, *common_cflags, "-I", SRC / "titles/cyberpunk2077",
             "-I", SRC / "titles/cyberpunk2077/builds" / ver, "-I", OBJ / "cyberpunk2077" / ver,
             "-c", SRC / "titles/cyberpunk2077/core.c", "-o", out)
+        units.append(out)
+
+    for ver in FC27_VERSIONS:
+        out = OBJ / f"fc27_core_{ver.replace('.', '')}.o"
+        run(CC, *common_cflags, "-I", SRC / "titles/fc27",
+            "-I", SRC / "titles/fc27/builds" / ver, "-I", OBJ / "fc27" / ver,
+            "-c", SRC / "titles/fc27/core.c", "-o", out)
         units.append(out)
 
     # 5. Link unified PS5 payload ELF

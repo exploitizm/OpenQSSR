@@ -62,6 +62,13 @@ struct upscaler_title {
     size_t ncores;
 };
 
+static inline int title_is_ready(const struct upscaler_title *t) {
+    for (size_t i = 0; i < t->ncores; i++)
+        if (t->cores[i] && t->cores[i]->run && t->cores[i]->ready && t->cores[i]->ready())
+            return 1;
+    return 0;
+}
+
 static inline int title_matches_id(const struct upscaler_title *t, const char *tid) {
     for (size_t i = 0; i < t->ntitle_ids; i++)
         if (!strcmp(tid, t->title_ids[i])) return 1;

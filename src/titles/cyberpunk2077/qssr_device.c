@@ -68,12 +68,12 @@ int cp_context_release(void *ctx) {
 }
 
 /* Replaces CDPR's PS5 Pro 2-call dispatch wrapper at 0x81390 with direct PSML 2b dispatch. */
-int cp_dispatch(void *ctx, void *agc_dcb, const struct cp_psml_dispatch *native) {
+int cp_dispatch(void *ctx, void *agc_dcb, const struct psml_dispatch_params *native) {
     if (!ctx || !agc_dcb || !native || !cp.api.dispatch) {
         ++cp.report.skipped;
         return -1;
     }
-    struct cp_psml_dispatch f = *native;
+    struct psml_dispatch_params f = *native;
     /* PSML 2b uses auto-exposure instead of PS5 Pro's exposure texture. */
     f.m_exposure = NULL;
     f.m_optionFlags |= 2u; /* kAutoExposure */

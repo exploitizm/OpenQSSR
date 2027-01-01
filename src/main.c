@@ -69,6 +69,16 @@ static int detect_ps5_pro(void) {
 }
 
 static void run_title(const struct upscaler_title *title, pid_t pid) {
+    if (!title_is_ready(title)) {
+        g_live = (struct upscaler_live_status){.phase = "UNAVAILABLE"};
+        snprintf(g_live.slug, sizeof g_live.slug, "%s", title->slug);
+        snprintf(g_live.name, sizeof g_live.name, "%s", title->name);
+        snprintf(g_live.title_id, sizeof g_live.title_id, "%s", g_game_title_id);
+        upscaler_live_publish();
+        lg("%s (%s) pid %d: no runnable renderer, leaving game untouched",
+           title->name, g_game_title_id, pid);
+        return;
+    }
     /* If disabled in per-game config, leave the game 100% untouched:
      * no memory reads, no SIGSTOP, no code injection. */
     struct upscaler_game_cfg cfg;
@@ -118,6 +128,7 @@ int main(void) {
         first = 0;
         run_title(title, pid);
         while (find_supported_game(NULL) == pid) usleep(100000);
+        upscaler_live_clear();
         pid = -1;
         title = NULL;
     }

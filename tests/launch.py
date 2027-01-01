@@ -26,7 +26,18 @@ static const struct game_core *identify_title_build(
     return NULL;
 }
 ''' + source[start:end] + r'''
+static int ready(void) { return 1; }
+static void run(pid_t pid, uint64_t base, uint64_t cr3) {
+    (void)pid; (void)base; (void)cr3;
+}
 int main(void) {
+    struct game_core core = {.ready=ready};
+    const struct game_core *cores[] = {&core};
+    struct upscaler_title pending = {.slug="fc27", .name="EA SPORTS FC 27", .cores=cores, .ncores=1};
+    run_title(&pending, 1);
+    assert(!calls && !strcmp(upscaler_live_snapshot().phase, "UNAVAILABLE"));
+    upscaler_live_clear();
+    core.run = run;
     const struct { const char *slug; uint32_t caps; } games[] = {
         {"gta6", UPSCALER_CAP_QSSR},
         {"stray", UPSCALER_CAP_QSSR | UPSCALER_CAP_PSSR},
@@ -35,7 +46,7 @@ int main(void) {
     const char *cases[] = {"", "QSSR=Off", "Enabled=0", "QSSR=On\\nEnabled=Off",
                            "QSSR=On\\nBackend=PSSR", "QSSR=On"};
     for (unsigned i = 0; i < 3; ++i) {
-        struct upscaler_title title = {.slug = games[i].slug, .name = games[i].slug, .backend_caps = games[i].caps};
+        struct upscaler_title title = {.cores=cores, .ncores=1, .slug = games[i].slug, .name = games[i].slug, .backend_caps = games[i].caps};
         calls = 0;
         run_title(&title, 1);
         assert(!calls);

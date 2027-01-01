@@ -1,18 +1,8 @@
-/* EA SPORTS FC 27 title plugin (Frostbite native PSSR -> QSSR on base PS5).
- * Scaffold: ready=0 until the PSML dispatch site is wired into a device adapter. */
+/* EA SPORTS FC 27 title plugin (Frostbite native PSSR -> QSSR on base PS5). */
 #include <stddef.h>
 #include "common/title_registry.h"
-#include "builds/01.000.004/build.h"
 
-static int fc27_01000004_ready(void) { return GAME_READY; }
-
-static const struct game_core core_fc27_01000004 = {
-    .version  = GAME_VERSION,
-    .windows  = fc27_01000004_signatures,
-    .nwindows = sizeof fc27_01000004_signatures / sizeof fc27_01000004_signatures[0],
-    .ready    = fc27_01000004_ready,
-    .run      = NULL,
-};
+extern const struct game_core core_fc27_01000004;
 
 /* Known PS5 Title IDs for EA SPORTS FC 27. */
 static const char *const fc27_title_ids[] = {

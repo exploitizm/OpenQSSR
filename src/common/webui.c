@@ -155,13 +155,6 @@ static int query_param(const char *qs, const char *key, char *val, size_t val_sz
     return 0;
 }
 
-static int title_is_ready(const struct upscaler_title *t) {
-    for (size_t i = 0; i < t->ncores; i++)
-        if (t->cores[i] && t->cores[i]->ready && t->cores[i]->ready())
-            return 1;
-    return 0;
-}
-
 static void handle_status(int fd) {
     static char json[8192];
     const struct upscaler_live_status live = upscaler_live_snapshot();
@@ -179,12 +172,13 @@ static void handle_status(int fd) {
     for (size_t i = 0; i < NTITLES && off + 256 < sizeof json; i++) {
         const struct upscaler_title *t = TITLES[i];
         struct upscaler_game_cfg cfg;
+        int ready = title_is_ready(t);
         upscaler_cfg_load(t->slug, &cfg);
         off += (size_t)snprintf(json + off, sizeof json - off,
             "%s{\"slug\":\"%s\",\"name\":\"%s\",\"ready\":%d,\"caps\":%u,"
             "\"cfg\":{\"enabled\":%d,\"backend\":\"%s\",\"sharpness\":%d,\"screen_pct\":%d,\"force_velocity\":%d}}",
-            i ? "," : "", t->slug, t->name, title_is_ready(t), t->backend_caps,
-            cfg.enabled, cfg.backend, cfg.sharpness, cfg.screen_pct, cfg.force_velocity);
+            i ? "," : "", t->slug, t->name, ready, t->backend_caps,
+            ready && cfg.enabled, cfg.backend, cfg.sharpness, cfg.screen_pct, cfg.force_velocity);
     }
     if (off > sizeof json - 3) {
         send_resp(fd, "500 Internal Server Error", "application/json", "{}", 2);

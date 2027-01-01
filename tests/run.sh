@@ -16,3 +16,5 @@ ${CC:-cc} -Wall -Wextra -Werror -Isrc -Ithird_party/bearssl/inc -Ithird_party/be
     third_party/bearssl/src/codec/dec32be.c \
     third_party/bearssl/src/codec/enc32be.c -o "$bin"
 "$bin"
+${CC:-cc} -Wall -Wextra -Werror -Isrc ${CFLAGS:-} tests/fc27.c src/titles/fc27/qssr_device.c -o "$bin"
+"$bin"
